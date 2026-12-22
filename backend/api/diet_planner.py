@@ -18,8 +18,11 @@ def diet_planner(
     request: DietRequest,
     db: Session = Depends(get_db)
 ):
-
     try:
+
+        # ==========================================
+        # Generate Personalized Diet
+        # ==========================================
 
         result = generate_diet(
             request.age,
@@ -34,6 +37,10 @@ def diet_planner(
         )
 
 
+        # ==========================================
+        # Save Meal Plan History
+        # ==========================================
+
         meal = MealHistory(
             user_id=request.user_id,
             age=request.age,
@@ -46,13 +53,16 @@ def diet_planner(
 
 
         db.add(meal)
-
         db.commit()
-
         db.refresh(meal)
 
 
+        # ==========================================
+        # Return Response
+        # ==========================================
+
         return {
+            "message": "Diet plan generated successfully",
             "meal_plan": result
         }
 

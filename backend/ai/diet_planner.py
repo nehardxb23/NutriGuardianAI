@@ -18,10 +18,11 @@ load_dotenv(
 
 
 # ==========================================
-# Groq API Key
+# Get Groq API Key
 # ==========================================
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+
 
 if not GROQ_API_KEY:
     raise ValueError(
@@ -30,7 +31,7 @@ if not GROQ_API_KEY:
 
 
 # ==========================================
-# Groq Client
+# Create Groq Client
 # ==========================================
 
 client = Groq(
@@ -55,7 +56,8 @@ def generate_diet(
 ):
 
     prompt = f"""
-You are NutriGuardian AI, a nutrition and meal planning assistant.
+You are NutriGuardian AI, a nutrition and healthy
+meal-planning assistant.
 
 Create a healthy one-day personalized meal plan.
 
@@ -67,8 +69,7 @@ Height: {height} cm
 Goal: {goal}
 Diet Type: {diet_type}
 
-
-DISEASE RISK PREDICTION RESULTS:
+HEALTH CONDITIONS:
 
 Obesity: {obesity}
 Hypertension: {hypertension}
@@ -82,10 +83,10 @@ IMPORTANT INSTRUCTIONS:
 
 2. Respect the user's selected diet type.
 
-3. Respect the user's selected goal.
+3. Consider the user's selected goal.
 
 4. If Obesity is "Yes":
-   - Prefer nutrient-dense foods.
+   - Prefer balanced, nutrient-dense foods.
    - Avoid excessive calories.
    - Avoid excessive sugar.
    - Avoid highly processed foods.
@@ -96,41 +97,35 @@ IMPORTANT INSTRUCTIONS:
    - Avoid excessive salt.
    - Avoid highly processed foods.
    - Include vegetables and fruits.
-   - Prefer heart-healthy foods.
+   - Prefer heart-healthy food choices.
 
 6. If Diabetes is "Yes":
-   - Prefer high-fiber foods.
+   - Prefer balanced carbohydrate portions.
    - Avoid excessive added sugar.
-   - Prefer whole grains and vegetables.
+   - Prefer high-fiber foods.
    - Avoid sugary drinks.
-   - Consider balanced carbohydrate portions.
+   - Do not recommend extreme carbohydrate restriction.
 
 7. If Heart Disease is "Yes":
-   - Prefer heart-healthy foods.
-   - Include vegetables, fruits, whole grains and fiber-rich foods.
-   - Prefer lean protein sources.
-   - Limit saturated fat.
-   - Avoid excessive sodium and highly processed foods.
+   - Prefer vegetables, fruits, whole grains,
+     legumes and lean protein.
+   - Prefer healthy unsaturated fats.
+   - Limit excessive saturated fat and sodium.
+   - Avoid highly processed foods.
 
 8. If multiple conditions are "Yes":
-   - Consider all conditions together.
-   - Prioritize balanced, nutrient-dense foods.
-   - Avoid excessive sugar, sodium and saturated fat.
-   - Do not recommend extreme diets.
+   - Consider all selected conditions together.
+   - Create a balanced and practical meal plan.
+   - Avoid extreme restrictions.
 
-9. The selected goal must always be respected.
+9. Do not recommend unsafe or extreme weight loss.
 
-10. Do not recommend unsafe or extreme weight changes.
+10. Do not claim to diagnose or cure any disease.
 
-11. Do not claim to diagnose, treat or cure any disease.
+11. Give practical and easy-to-follow food suggestions.
 
-12. Disease prediction results are risk indicators only, not confirmed medical diagnoses.
-
-13. Give practical and easy-to-follow food suggestions.
-
-14. If the user has a serious health condition or multiple
-conditions, recommend consulting a qualified healthcare
-professional or registered dietitian.
+12. Mention that medical conditions should be managed
+    with guidance from a qualified healthcare professional.
 
 Return exactly in this format:
 
@@ -143,17 +138,22 @@ Health Tips:
 """
 
 
-    # ==========================================
-    # Call Groq
-    # ==========================================
-
     try:
 
         response = client.chat.completions.create(
 
-            model="llama-3.3-70b-versatile",
+            # Use an available Groq model
+            model="openai/gpt-oss-20b",
 
             messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are NutriGuardian AI, "
+                        "a careful nutrition and healthy "
+                        "meal-planning assistant."
+                    )
+                },
                 {
                     "role": "user",
                     "content": prompt
@@ -162,13 +162,27 @@ Health Tips:
 
             temperature=0.7,
 
-            max_tokens=800,
+            max_tokens=1000
         )
 
-        return response.choices[0].message.content
+
+        result = response.choices[0].message.content
+
+        if not result:
+            raise Exception(
+                "Groq returned an empty response."
+            )
+
+        return result
+
 
     except Exception as e:
 
+        print(
+            "Diet Planner Groq Error:",
+            str(e)
+        )
+
         raise Exception(
-            f"Groq Error: {str(e)}"
+            f"Unable to generate meal plan: {str(e)}"
         )

@@ -1,17 +1,18 @@
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models.user import User
-from schemas.user_schema import UserCreate
+from schemas.user_schema import UserCreate, UserUpdate
 from utils.security import hash_password, verify_password
 from utils.jwt_handler import create_access_token, verify_token
-
+from schemas.user_schema import UserCreate, UserUpdate
 router = APIRouter()
 
-# JWT Security
 security = HTTPBearer()
+
 
 # ==========================
 # Register API
@@ -19,8 +20,9 @@ security = HTTPBearer()
 @router.post("/register")
 def register(user: UserCreate, db: Session = Depends(get_db)):
 
-    # Check if email already exists
-    existing_user = db.query(User).filter(User.email == user.email).first()
+    existing_user = db.query(User).filter(
+        User.email == user.email
+    ).first()
 
     if existing_user:
         raise HTTPException(
@@ -28,7 +30,6 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
             detail="Email already registered"
         )
 
-    # Create new user
     new_user = User(
         name=user.name,
         email=user.email,
@@ -39,7 +40,6 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
         weight=user.weight
     )
 
-    # Save to database
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
@@ -60,8 +60,9 @@ def login(
     db: Session = Depends(get_db)
 ):
 
-    # Find user
-    user = db.query(User).filter(User.email == email).first()
+    user = db.query(User).filter(
+        User.email == email
+    ).first()
 
     if user is None:
         raise HTTPException(
@@ -69,23 +70,15 @@ def login(
             detail="User not found"
         )
 
-    # Verify password
     if not verify_password(password, user.password):
         raise HTTPException(
             status_code=401,
             detail="Incorrect password"
         )
 
-    # Create JWT Token
     access_token = create_access_token(
         data={"sub": user.email}
     )
-
-    # Debug
-    print("\n========== LOGIN ==========")
-    print("User Email :", user.email)
-    print("Generated Token :", access_token)
-    print("===========================\n")
 
     return {
         "message": "Login successful",
@@ -100,7 +93,7 @@ def login(
 
 
 # ==========================
-# Profile API (Protected)
+# Get Profile API
 # ==========================
 @router.get("/profile")
 def get_profile(
@@ -108,17 +101,9 @@ def get_profile(
     db: Session = Depends(get_db)
 ):
 
-    # Extract token
     token = credentials.credentials
 
-    print("\n========== PROFILE ==========")
-    print("Received Token :", token)
-
-    # Verify token
     email = verify_token(token)
-
-    print("Decoded Email :", email)
-    print("=============================\n")
 
     if email is None:
         raise HTTPException(
@@ -126,8 +111,9 @@ def get_profile(
             detail="Invalid or expired token"
         )
 
-    # Find user
-    user = db.query(User).filter(User.email == email).first()
+    user = db.query(User).filter(
+        User.email == email
+    ).first()
 
     if user is None:
         raise HTTPException(
@@ -136,6 +122,69 @@ def get_profile(
         )
 
     return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "age": user.age,
+        "gender": user.gender,
+        "height": user.height,
+        "weight": user.weight
+    }
+
+
+# ==========================
+# Update Profile API
+# ==========================
+@router.put("/profile")
+def update_profile(
+    user_data: UserUpdate,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+):
+
+    # Verify JWT token
+    token = credentials.credentials
+    email = verify_token(token)
+
+    if email is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired token"
+        )
+
+    # Find user
+    user = db.query(User).filter(
+        User.email == email
+    ).first()
+
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found"
+        )
+
+    # Get provided fields only
+    update_data = user_data.model_dump(
+        exclude_unset=True,
+        exclude_none=True
+    )
+
+    if not update_data:
+        raise HTTPException(
+            status_code=400,
+            detail="Please provide at least one field to update"
+        )
+
+    # Update user details
+    for key, value in update_data.items():
+        setattr(user, key, value)
+
+    # Save changes
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "message": "Profile updated successfully",
         "id": user.id,
         "name": user.name,
         "email": user.email,
